@@ -384,7 +384,6 @@
 #     porta = int(os.getenv("PORT", 5000))
 #     debug_mode = os.getenv("FLASK_DEBUG", "true").lower() == "true"
 #     app.run(host="0.0.0.0", debug=debug_mode, port=porta)
-
 import json
 import logging
 import os
