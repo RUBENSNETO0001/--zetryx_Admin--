@@ -384,6 +384,7 @@
 #     porta = int(os.getenv("PORT", 5000))
 #     debug_mode = os.getenv("FLASK_DEBUG", "true").lower() == "true"
 #     app.run(host="0.0.0.0", debug=debug_mode, port=porta)
+
 import json
 import logging
 import os
@@ -480,8 +481,9 @@ if os.getenv("DB_SSL", _default_ssl).lower() in ("1", "true", "t", "yes"):
     DB_CONFIG["ssl_verify_cert"] = True
 
 logger.info(
-    "DB_CONFIG resolvido -> host=%s port=%s database=%s",
-    DB_CONFIG["host"], DB_CONFIG["port"], DB_CONFIG["database"]
+    "DB_CONFIG resolvido -> host=%s port=%s user=%s database=%s senha_tamanho=%s espaco_nas_pontas=%s",
+    DB_CONFIG["host"], DB_CONFIG["port"], DB_CONFIG["user"], DB_CONFIG["database"],
+    len(DB_CONFIG["password"]), DB_CONFIG["password"] != DB_CONFIG["password"].strip()
 )
 
 UPLOAD_FOLDER = os.getenv(
