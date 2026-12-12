@@ -1,1 +1,1 @@
-export const API_URL = import.meta.env.VITE_API_URL || "https://zetryx-admin.vercel.app/";
+export const API_URL = (import.meta.env.VITE_API_URL || "https://zetryx.onrender.com").replace(/\/$/, "");
