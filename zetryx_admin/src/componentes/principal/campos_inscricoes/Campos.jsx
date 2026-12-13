@@ -2,9 +2,9 @@ import { useState } from "react";
 import { API_URL } from "../../../config";
 import "./style.css";
 
-const proximoStatus = { Novo: "Revisando", Revisando: "Finalizado", Finalizado: "Finalizado" };
-const tagClass = { Novo: "tag-novo", Revisando: "tag-rev", Finalizado: "tag-fin" };
-const tagDot = { Novo: "🟢", Revisando: "🟡", Finalizado: "🔵" };
+const proximoStatus = { Novo: "Revisando", Revisando: "Re-avaliando", "Re-avaliando": "Finalizado", Finalizado: "Finalizado" };
+const tagClass = { Novo: "tag-novo", Revisando: "tag-rev", "Re-avaliando": "tag-re-avaliando", Finalizado: "tag-fin" };
+const tagDot = { Novo: "🟢", Revisando: "🟡", "Re-avaliando": "🟠", Finalizado: "🔵" };
 
 const Tabela = ({ dados, setDados, onEntrar }) => {
     const avancar = async (idx) => {
