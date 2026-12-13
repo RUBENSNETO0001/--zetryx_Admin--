@@ -5,7 +5,7 @@ import uuid
 import urllib.parse
 import puremagic as magic
 from dotenv import load_dotenv
-from flask import Flask, request, jsonify, send_from_directory
+from flask import Flask, request, jsonify, send_from_directory, Response
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -144,6 +144,32 @@ def allowed_content(file_stream, extension: str) -> bool:
 
 def get_db():
     return mysql.connector.connect(**DB_CONFIG)
+
+
+_tabela_arquivos_ok = False
+
+
+def garantir_tabela_arquivos():
+    """Cria (uma vez por processo) a tabela que guarda o conteúdo dos documentos enviados."""
+    global _tabela_arquivos_ok
+    if _tabela_arquivos_ok:
+        return
+    conn = get_db()
+    try:
+        cur = conn.cursor()
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS Arquivo_Upload (
+                nome       VARCHAR(150) NOT NULL,
+                mime       VARCHAR(100) NOT NULL,
+                conteudo   LONGBLOB     NOT NULL,
+                criado_em  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (nome)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        """)
+        cur.close()
+        _tabela_arquivos_ok = True
+    finally:
+        conn.close()
 
 
 @app.errorhandler(404)
@@ -455,6 +481,7 @@ def inscricao():
             ))
 
         # 11. DOCUMENTOS
+        garantir_tabela_arquivos()
         arquivos = request.files.getlist("documentos")
         for arquivo in arquivos:
             if not arquivo or not arquivo.filename:
@@ -467,15 +494,19 @@ def inscricao():
                 logger.warning("Upload recusado (conteúdo): %s", arquivo.filename)
                 continue
 
-            filename = f"{id_participante}_{uuid.uuid4().hex}.{ext}"
-            filepath = os.path.join(UPLOAD_FOLDER, secure_filename(filename))
-            arquivo.save(filepath)
+            filename = secure_filename(f"{id_participante}_{uuid.uuid4().hex}.{ext}")
+            conteudo = arquivo.read()
+
+            cursor.execute("""
+                INSERT INTO Arquivo_Upload (nome, mime, conteudo)
+                VALUES (%s, %s, %s)
+            """, (filename, ALLOWED_MIME_TYPES.get(ext, "application/octet-stream"), conteudo))
 
             cursor.execute("""
                 INSERT INTO Pdf_Participante
                   (id_participante, url_imagemDocumento, titulo_do_pdf)
                 VALUES (%s, %s, %s)
-            """, (id_participante, filepath, secure_filename(arquivo.filename)))
+            """, (id_participante, filename, secure_filename(arquivo.filename)))
 
         conn.commit()
         return jsonify({"success": True, "id_participante": id_participante}), 201
@@ -521,6 +552,25 @@ app.register_blueprint(exportar_bp)
 
 @app.route('/uploads/<path:filename>', methods=['GET'])
 def servir_upload(filename):
+    nome = secure_filename(filename)
+    try:
+        garantir_tabela_arquivos()
+        conn = get_db()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT mime, conteudo FROM Arquivo_Upload WHERE nome = %s", (nome,))
+            row = cur.fetchone()
+            cur.close()
+        finally:
+            conn.close()
+        if row:
+            resp = Response(bytes(row[1]), mimetype=row[0])
+            resp.headers["Content-Disposition"] = f'inline; filename="{nome}"'
+            resp.headers["Cache-Control"] = "private, max-age=3600"
+            return resp
+    except Exception as e:
+        logger.error("Erro ao ler documento %s do banco: %s", nome, e)
+    # arquivos antigos (gravados em disco antes desta mudança)
     return send_from_directory(UPLOAD_FOLDER, filename)
 
 
