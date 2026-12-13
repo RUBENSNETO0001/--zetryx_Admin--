@@ -104,6 +104,11 @@ logger.info(
     DB_CONFIG["host"], DB_CONFIG["port"], DB_CONFIG["user"], DB_CONFIG["database"],
     len(DB_CONFIG["password"]), _senha_tinha_lixo
 )
+import hashlib as _hashlib
+logger.info(
+    "senha_impressao=%s (8 primeiros caracteres do SHA-256 da senha; serve só para comparar)",
+    _hashlib.sha256(DB_CONFIG["password"].encode("utf-8")).hexdigest()[:8]
+)
 
 UPLOAD_FOLDER = os.getenv(
     "UPLOAD_FOLDER",
